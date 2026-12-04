@@ -1,0 +1,138 @@
+{
+  "name": "concord",
+  "displayName": "Concord",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "davidaguilar",
+  "license": "MIT",
+  "private": true,
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Linters",
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "CLAUDE.md",
+    "AGENTS.md",
+    "claude code",
+    "ai agents",
+    "instructions",
+    "lint"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/CLAUDE.md",
+    "workspaceContains:**/AGENTS.md",
+    "workspaceContains:.agents/rules/*.md",
+    "workspaceContains:.claude/rules/**/*.md",
+    "workspaceContains:.github/copilot-instructions.md",
+    "workspaceContains:.cursorrules"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "concord.init", "title": "%cmd.init%", "category": "Concord" },
+      { "command": "concord.import", "title": "%cmd.import%", "category": "Concord" },
+      { "command": "concord.generate", "title": "%cmd.generate%", "category": "Concord", "icon": "$(sync)" },
+      { "command": "concord.validate", "title": "%cmd.validate%", "category": "Concord", "icon": "$(check-all)" },
+      { "command": "concord.review", "title": "%cmd.review%", "category": "Concord", "icon": "$(sparkle)" },
+      { "command": "concord.setApiKey", "title": "%cmd.setApiKey%", "category": "Concord" },
+      { "command": "concord.clearApiKey", "title": "%cmd.clearApiKey%", "category": "Concord" },
+      { "command": "concord.newRule", "title": "%cmd.newRule%", "category": "Concord", "icon": "$(add)" }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "concord", "title": "Concord", "icon": "media/concord.svg" }
+      ]
+    },
+    "views": {
+      "concord": [
+        { "id": "concord.files", "name": "%view.files%" }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "concord.files",
+        "contents": "%welcome.files%"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "concord.newRule", "when": "view == concord.files", "group": "navigation@1" },
+        { "command": "concord.generate", "when": "view == concord.files", "group": "navigation@2" },
+        { "command": "concord.validate", "when": "view == concord.files", "group": "navigation@3" },
+        { "command": "concord.review", "when": "view == concord.files", "group": "navigation@4" }
+      ]
+    },
+    "configuration": {
+      "title": "Concord",
+      "properties": {
+        "concord.targets": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["claude", "agents"] },
+          "default": ["claude", "agents"],
+          "uniqueItems": true,
+          "markdownDescription": "%cfg.targets%"
+        },
+        "concord.sourceDir": {
+          "type": "string",
+          "default": ".agents/rules",
+          "markdownDescription": "%cfg.sourceDir%"
+        },
+        "concord.exclude": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "markdownDescription": "%cfg.exclude%"
+        },
+        "concord.generateOnSave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.generateOnSave%"
+        },
+        "concord.ai.provider": {
+          "type": "string",
+          "enum": ["auto", "copilot", "anthropic"],
+          "default": "auto",
+          "markdownEnumDescriptions": ["%cfg.ai.provider.auto%", "%cfg.ai.provider.copilot%", "%cfg.ai.provider.anthropic%"],
+          "markdownDescription": "%cfg.ai.provider%"
+        },
+        "concord.ai.model": {
+          "type": "string",
+          "enum": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+          "default": "claude-opus-5-5",
+          "markdownEnumDescriptions": ["%cfg.ai.model.opus%", "%cfg.ai.model.sonnet%", "%cfg.ai.model.haiku%"],
+          "markdownDescription": "%cfg.ai.model%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "npm run build && node test/e2e/run.mjs",
+    "package": "npm run build -- --production && vsce package --no-dependencies",
+    "vscode:prepublish": "npm run build -- --production"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "picomatch": "^4.0.7",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/picomatch": "^4.0.3",
+    "@types/vscode": "^1.95.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

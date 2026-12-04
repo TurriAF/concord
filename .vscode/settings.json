@@ -1,0 +1,3 @@
+{
+  "concord.exclude": ["test/e2e/fixture/**"]
+}
