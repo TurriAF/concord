@@ -1,0 +1,36 @@
+{
+  "name": "concord-agents",
+  "version": "0.2.0",
+  "description": "Validate and sync AI agent instructions (CLAUDE.md, AGENTS.md, Copilot, Cursor) against your real project. CLI for CI.",
+  "license": "MIT",
+  "author": "David Aguilar",
+  "bin": {
+    "concord": "dist/concord.cjs"
+  },
+  "files": [
+    "dist/concord.cjs",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "agents.md",
+    "copilot",
+    "cursor",
+    "ai",
+    "lint",
+    "ci"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TurriAF/concord.git",
+    "directory": "cli"
+  },
+  "homepage": "https://github.com/TurriAF/concord/tree/main/cli#readme",
+  "bugs": {
+    "url": "https://github.com/TurriAF/concord/issues"
+  }
+}

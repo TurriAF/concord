@@ -1,4 +1,4 @@
-import type { DiagCode, Diagnostic, Fix } from '../core/types.js'
+import type { DiagCode, Diagnostic, Fix } from './types.js'
 
 export type Lang = 'es' | 'en'
 type P = Record<string, string | number>
@@ -90,9 +90,14 @@ const UI = {
     importMerged: (t: string) => `Secciones repetidas unidas: ${t}.`,
     importSimilar: (t: string) => `Secciones con el mismo título y distinto texto (revísalas): ${t}.`,
     importSkipped: (f: string) => `No importados (formato aún no soportado): ${f}.`,
+    importApproximated: (f: string) => `Reglas de Cursor que el agente elegía por su descripción o que eran manuales; ahora se aplican siempre (revísalas): ${f}.`,
     initDone: 'Regla de ejemplo creada. Edítala y guarda: Concord generará los archivos.',
     initExists: 'Ya hay instrucciones en el proyecto. ¿Quieres importarlas?',
     createRule: 'Crear regla',
+    previewOpenFile: 'Abre un archivo del proyecto para ver qué reglas recibe cada agente.',
+    previewCount: (n: number) => (n === 1 ? '1 regla' : `${n} reglas`),
+    previewScoped: 'por ruta',
+    toolName: { claude: 'Claude Code', agents: 'AGENTS.md (Codex, Gemini CLI, Zed…)', copilot: 'GitHub Copilot', cursor: 'Cursor / Grok Build' } as Record<string, string>,
     newRulePrompt: 'Nombre de la nueva regla',
     newRulePlaceholder: 'p. ej. testing, api, estilo',
     reviewing: 'Concord: revisando instrucciones con IA…',
@@ -157,9 +162,14 @@ const UI = {
     importMerged: (t: string) => `Repeated sections merged: ${t}.`,
     importSimilar: (t: string) => `Sections with the same title but different text (review them): ${t}.`,
     importSkipped: (f: string) => `Not imported (format not supported yet): ${f}.`,
+    importApproximated: (f: string) => `Cursor rules that were agent-requested or manual are now always applied (review them): ${f}.`,
     initDone: 'Example rule created. Edit it and save: Concord will generate the files.',
     initExists: 'This project already has instructions. Import them?',
     createRule: 'Create rule',
+    previewOpenFile: 'Open a project file to see which rules each agent receives.',
+    previewCount: (n: number) => (n === 1 ? '1 rule' : `${n} rules`),
+    previewScoped: 'by path',
+    toolName: { claude: 'Claude Code', agents: 'AGENTS.md (Codex, Gemini CLI, Zed…)', copilot: 'GitHub Copilot', cursor: 'Cursor / Grok Build' } as Record<string, string>,
     newRulePrompt: 'Name of the new rule',
     newRulePlaceholder: 'e.g. testing, api, style',
     reviewing: 'Concord: reviewing instructions with AI…',

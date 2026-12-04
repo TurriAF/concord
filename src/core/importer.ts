@@ -22,6 +22,8 @@ export interface ImportPlan {
   merged: { title: string; files: string[] }[]
   /** Sections with the same title but different text (kept both: review them). */
   similar: { title: string; files: string[] }[]
+  /** Cursor rules that were "agent decides" or manual: imported as always-on rules. */
+  approximated: string[]
 }
 
 interface Section {
@@ -33,22 +35,44 @@ interface Section {
 
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/
 
-function sectionsOf(file: InstructionFile, text: string): Section[] {
+const globList = (v: unknown): string[] =>
+  (typeof v === 'string' ? v.split(',') : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []).map((s) => s.trim()).filter(Boolean)
+
+/** Files that hold a single rule (frontmatter + body), as opposed to whole-project documents. */
+function isRuleFile(path: string): boolean {
+  return path.startsWith('.claude/rules/') || (path.startsWith('.github/instructions/') && path.endsWith('.instructions.md')) || (path.startsWith('.cursor/rules/') && path.endsWith('.mdc'))
+}
+
+function ruleFileName(path: string): string {
+  return path.split('/').pop()!.replace(/\.(?:instructions\.md|mdc|md)$/, '')
+}
+
+function sectionsOf(file: InstructionFile, text: string, approximated: string[]): Section[] {
   const fm = splitFrontmatter(text)
   let applies: string[] = []
   if (file.path.startsWith('.claude/rules/')) {
-    const p = fm.data?.paths
-    applies = typeof p === 'string' ? p.split(',').map((s) => s.trim()) : Array.isArray(p) ? p.filter((x): x is string => typeof x === 'string') : []
+    applies = globList(fm.data?.paths)
+  } else if (file.path.startsWith('.github/instructions/')) {
+    applies = globList(fm.data?.applyTo)
+  } else if (file.path.startsWith('.cursor/rules/')) {
+    applies = fm.data?.alwaysApply === true ? [] : globList(fm.data?.globs)
+    if (fm.data?.alwaysApply !== true && !applies.length) approximated.push(file.path)
   } else if (file.scope) {
     applies = [`${file.scope}/**`]
   }
+  // "Everything" globs mean a global rule.
+  if (applies.some((g) => g === '**' || g === '**/*' || g === '*')) applies = []
 
   const lines = splitLines(fm.body).filter((l) => !/^\s*(?:[-*]\s+)?@(?:\.\.\/|\.\/)?(?:AGENTS|CLAUDE)\.md\s*$/.test(l))
-  const fallbackTitle = file.path.startsWith('.claude/rules/')
-    ? file.path.replace(/^\.claude\/rules\//, '').replace(/\.md$/, '')
-    : file.scope
-      ? file.scope
-      : 'General'
+  const fallbackTitle = isRuleFile(file.path)
+    ? ruleFileName(file.path)
+    : file.path === '.github/copilot-instructions.md'
+      ? 'Copilot'
+      : file.path === '.cursorrules'
+        ? 'Cursor'
+        : file.scope
+          ? file.scope
+          : 'General'
 
   const sections: Section[] = []
   let current: Section = { title: fallbackTitle, body: '', applies, from: file.path }
@@ -74,7 +98,7 @@ function sectionsOf(file: InstructionFile, text: string): Section[] {
     if (h1 && !sawH1 && !current.body.trim()) {
       sawH1 = true
       // A file-level heading names the preamble for rules files; for CLAUDE.md/AGENTS.md it's just a document title.
-      if (file.path.startsWith('.claude/rules/')) current.title = h1[1]
+      if (isRuleFile(file.path)) current.title = h1[1]
       continue
     }
     const h2 = /^##\s+(.+?)\s*#*\s*$/.exec(line)
@@ -101,8 +125,9 @@ function ruleContent(title: string, applies: string[], body: string): string {
 function importOrder(f: InstructionFile): number {
   if (f.path === 'AGENTS.md' || f.path === '.claude/AGENTS.md') return 0
   if (f.path === 'CLAUDE.md' || f.path === '.claude/CLAUDE.md') return 1
-  if (f.scope) return 2
-  return 3
+  if (f.path === '.github/copilot-instructions.md' || f.path === '.cursorrules') return 2
+  if (f.scope) return 3
+  return 4
 }
 
 export function planImport(project: Project, files: InstructionFile[], sourceDir: string): ImportPlan {
@@ -112,10 +137,11 @@ export function planImport(project: Project, files: InstructionFile[], sourceDir
   const importable = candidates.filter((f) => f.supported)
   const skipped = candidates.filter((f) => !f.supported).map((f) => f.path)
 
+  const approximated: string[] = []
   const byBody = new Map<string, Section & { files: string[] }>()
   const ordered: (Section & { files: string[] })[] = []
   for (const f of importable) {
-    for (const s of sectionsOf(f, project.read(f.path) ?? '')) {
+    for (const s of sectionsOf(f, project.read(f.path) ?? '', approximated)) {
       const key = normalize(s.body) + '|' + s.applies.join(',')
       const existing = byBody.get(key)
       if (existing) {
@@ -146,7 +172,7 @@ export function planImport(project: Project, files: InstructionFile[], sourceDir
     .filter(([t]) => ordered.filter((s) => normalize(s.title) === t).length > 1)
     .map(([t, fs]) => ({ title: ordered.find((s) => normalize(s.title) === t)!.title, files: [...new Set(fs)] }))
 
-  return { rules, originals: importable.map((f) => f.path), skipped, merged, similar }
+  return { rules, originals: importable.map((f) => f.path), skipped, merged, similar, approximated }
 }
 
 export function backupPath(original: string, stamp: string): string {

@@ -2,7 +2,7 @@
   "name": "concord",
   "displayName": "Concord",
   "description": "%description%",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "davidaguilar",
   "license": "MIT",
   "private": true,
@@ -19,6 +19,8 @@
     "CLAUDE.md",
     "AGENTS.md",
     "claude code",
+    "copilot",
+    "cursor",
     "ai agents",
     "instructions",
     "lint"
@@ -34,23 +36,71 @@
   ],
   "contributes": {
     "commands": [
-      { "command": "concord.init", "title": "%cmd.init%", "category": "Concord" },
-      { "command": "concord.import", "title": "%cmd.import%", "category": "Concord" },
-      { "command": "concord.generate", "title": "%cmd.generate%", "category": "Concord", "icon": "$(sync)" },
-      { "command": "concord.validate", "title": "%cmd.validate%", "category": "Concord", "icon": "$(check-all)" },
-      { "command": "concord.review", "title": "%cmd.review%", "category": "Concord", "icon": "$(sparkle)" },
-      { "command": "concord.setApiKey", "title": "%cmd.setApiKey%", "category": "Concord" },
-      { "command": "concord.clearApiKey", "title": "%cmd.clearApiKey%", "category": "Concord" },
-      { "command": "concord.newRule", "title": "%cmd.newRule%", "category": "Concord", "icon": "$(add)" }
+      {
+        "command": "concord.init",
+        "title": "%cmd.init%",
+        "category": "Concord"
+      },
+      {
+        "command": "concord.import",
+        "title": "%cmd.import%",
+        "category": "Concord"
+      },
+      {
+        "command": "concord.generate",
+        "title": "%cmd.generate%",
+        "category": "Concord",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "concord.validate",
+        "title": "%cmd.validate%",
+        "category": "Concord",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "concord.review",
+        "title": "%cmd.review%",
+        "category": "Concord",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "concord.setApiKey",
+        "title": "%cmd.setApiKey%",
+        "category": "Concord"
+      },
+      {
+        "command": "concord.clearApiKey",
+        "title": "%cmd.clearApiKey%",
+        "category": "Concord"
+      },
+      {
+        "command": "concord.newRule",
+        "title": "%cmd.newRule%",
+        "category": "Concord",
+        "icon": "$(add)"
+      }
     ],
     "viewsContainers": {
       "activitybar": [
-        { "id": "concord", "title": "Concord", "icon": "media/concord.svg" }
+        {
+          "id": "concord",
+          "title": "Concord",
+          "icon": "media/concord.svg"
+        }
       ]
     },
     "views": {
       "concord": [
-        { "id": "concord.files", "name": "%view.files%" }
+        {
+          "id": "concord.files",
+          "name": "%view.files%"
+        },
+        {
+          "id": "concord.preview",
+          "name": "%view.preview%",
+          "when": "concord.hasRules"
+        }
       ]
     },
     "viewsWelcome": [
@@ -61,10 +111,26 @@
     ],
     "menus": {
       "view/title": [
-        { "command": "concord.newRule", "when": "view == concord.files", "group": "navigation@1" },
-        { "command": "concord.generate", "when": "view == concord.files", "group": "navigation@2" },
-        { "command": "concord.validate", "when": "view == concord.files", "group": "navigation@3" },
-        { "command": "concord.review", "when": "view == concord.files", "group": "navigation@4" }
+        {
+          "command": "concord.newRule",
+          "when": "view == concord.files",
+          "group": "navigation@1"
+        },
+        {
+          "command": "concord.generate",
+          "when": "view == concord.files",
+          "group": "navigation@2"
+        },
+        {
+          "command": "concord.validate",
+          "when": "view == concord.files",
+          "group": "navigation@3"
+        },
+        {
+          "command": "concord.review",
+          "when": "view == concord.files",
+          "group": "navigation@4"
+        }
       ]
     },
     "configuration": {
@@ -72,8 +138,19 @@
       "properties": {
         "concord.targets": {
           "type": "array",
-          "items": { "type": "string", "enum": ["claude", "agents"] },
-          "default": ["claude", "agents"],
+          "items": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "agents",
+              "copilot",
+              "cursor"
+            ]
+          },
+          "default": [
+            "claude",
+            "agents"
+          ],
           "uniqueItems": true,
           "markdownDescription": "%cfg.targets%"
         },
@@ -84,7 +161,9 @@
         },
         "concord.exclude": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "markdownDescription": "%cfg.exclude%"
         },
@@ -95,16 +174,32 @@
         },
         "concord.ai.provider": {
           "type": "string",
-          "enum": ["auto", "copilot", "anthropic"],
+          "enum": [
+            "auto",
+            "copilot",
+            "anthropic"
+          ],
           "default": "auto",
-          "markdownEnumDescriptions": ["%cfg.ai.provider.auto%", "%cfg.ai.provider.copilot%", "%cfg.ai.provider.anthropic%"],
+          "markdownEnumDescriptions": [
+            "%cfg.ai.provider.auto%",
+            "%cfg.ai.provider.copilot%",
+            "%cfg.ai.provider.anthropic%"
+          ],
           "markdownDescription": "%cfg.ai.provider%"
         },
         "concord.ai.model": {
           "type": "string",
-          "enum": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+          "enum": [
+            "claude-opus-5-5",
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5"
+          ],
           "default": "claude-opus-5-5",
-          "markdownEnumDescriptions": ["%cfg.ai.model.opus%", "%cfg.ai.model.sonnet%", "%cfg.ai.model.haiku%"],
+          "markdownEnumDescriptions": [
+            "%cfg.ai.model.opus%",
+            "%cfg.ai.model.sonnet%",
+            "%cfg.ai.model.haiku%"
+          ],
           "markdownDescription": "%cfg.ai.model%"
         }
       }
@@ -134,5 +229,13 @@
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TurriAF/concord.git"
+  },
+  "homepage": "https://github.com/TurriAF/concord#readme",
+  "bugs": {
+    "url": "https://github.com/TurriAF/concord/issues"
   }
 }

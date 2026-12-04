@@ -1,5 +1,5 @@
 {
-  "description": "One source of truth for your AI agent instructions: generates CLAUDE.md, AGENTS.md and Claude rules, and warns when they no longer match your code.",
+  "description": "One source of truth for your AI agent instructions: generates CLAUDE.md, AGENTS.md, Claude, Copilot and Cursor rules, and warns when they no longer match your code.",
   "cmd.init": "Create rules folder",
   "cmd.import": "Import existing instructions",
   "cmd.generate": "Generate instruction files",
@@ -9,8 +9,9 @@
   "cmd.clearApiKey": "Remove Anthropic API key",
   "cmd.newRule": "New rule",
   "view.files": "Agent instructions",
+  "view.preview": "What agents see for this file",
   "welcome.files": "Concord keeps the instructions for your AI agents (Claude Code, AGENTS.md…) in one place and checks them against your code.\n[Import existing instructions](command:concord.import)\n[Create rules folder](command:concord.init)",
-  "cfg.targets": "Which files Concord generates from `.agents/rules`: `claude` (Claude Code: `.claude/rules/concord/`) and/or `agents` (`AGENTS.md`, read by Codex, Copilot, Cursor, Gemini CLI and more). With both, `CLAUDE.md` imports `AGENTS.md`.",
+  "cfg.targets": "Which files Concord generates from `.agents/rules`: `claude` (`.claude/rules/concord/`), `agents` (`AGENTS.md`, read by Codex, Copilot, Cursor, Gemini CLI and more), `copilot` (`.github/`) and `cursor` (`.cursor/rules/`). Copilot and Cursor already read `AGENTS.md`, so with `agents` enabled they only get the rules that target them.",
   "cfg.sourceDir": "Folder with the source rules (one Markdown file per topic). No agent reads this folder directly.",
   "cfg.exclude": "Globs of instruction files Concord ignores, e.g. `[\"test/fixtures/**\", \"examples/**\"]`.",
   "cfg.generateOnSave": "Regenerate the instruction files when you save a source rule. Files edited by hand are never overwritten without asking.",

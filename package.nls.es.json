@@ -1,5 +1,5 @@
 {
-  "description": "Una única fuente para las instrucciones de tus agentes de IA: genera CLAUDE.md, AGENTS.md y reglas de Claude, y avisa cuando dejan de coincidir con tu código.",
+  "description": "Una única fuente para las instrucciones de tus agentes de IA: genera CLAUDE.md, AGENTS.md y reglas de Claude, Copilot y Cursor, y avisa cuando dejan de coincidir con tu código.",
   "cmd.init": "Crear carpeta de reglas",
   "cmd.import": "Importar instrucciones existentes",
   "cmd.generate": "Generar archivos de instrucciones",
@@ -9,8 +9,9 @@
   "cmd.clearApiKey": "Eliminar clave de API de Anthropic",
   "cmd.newRule": "Nueva regla",
   "view.files": "Instrucciones para agentes",
+  "view.preview": "Lo que ve la IA en este archivo",
   "welcome.files": "Concord mantiene en un solo sitio las instrucciones de tus agentes de IA (Claude Code, AGENTS.md…) y las comprueba contra tu código.\n[Importar instrucciones existentes](command:concord.import)\n[Crear carpeta de reglas](command:concord.init)",
-  "cfg.targets": "Qué archivos genera Concord a partir de `.agents/rules`: `claude` (Claude Code: `.claude/rules/concord/`) y/o `agents` (`AGENTS.md`, que leen Codex, Copilot, Cursor, Gemini CLI y otros). Con los dos, `CLAUDE.md` importa `AGENTS.md`.",
+  "cfg.targets": "Qué archivos genera Concord a partir de `.agents/rules`: `claude` (`.claude/rules/concord/`), `agents` (`AGENTS.md`, que leen Codex, Copilot, Cursor, Gemini CLI y otros), `copilot` (`.github/`) y `cursor` (`.cursor/rules/`). Copilot y Cursor ya leen `AGENTS.md`, así que con `agents` activado solo se les generan las reglas dirigidas a ellos.",
   "cfg.sourceDir": "Carpeta con las reglas fuente (un archivo Markdown por tema). Ningún agente lee esta carpeta directamente.",
   "cfg.exclude": "Globs de archivos de instrucciones que Concord ignora, p. ej. `[\"test/fixtures/**\", \"examples/**\"]`.",
   "cfg.generateOnSave": "Regenera los archivos de instrucciones al guardar una regla fuente. Nunca sobrescribe sin preguntar archivos editados a mano.",

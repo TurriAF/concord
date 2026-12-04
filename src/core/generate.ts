@@ -12,6 +12,10 @@ export interface OutputFile {
   content: string
   /** Source rule files this output was built from. */
   sources: string[]
+  /** Tool whose format this is. */
+  tool: Target
+  /** Globs the file is limited to (undefined = always loaded). For nested AGENTS.md: the directory. */
+  scope?: string[]
 }
 
 export type ClaudeImport =
@@ -30,6 +34,11 @@ export interface GenerateResult {
 }
 
 export const CLAUDE_RULES_DIR = '.claude/rules/concord'
+export const COPILOT_FILE = '.github/copilot-instructions.md'
+export const COPILOT_DIR = '.github/instructions'
+export const CURSOR_DIR = '.cursor/rules'
+/** Generated per-rule files for Copilot and Cursor share their folder with hand-written ones: the prefix marks ours. */
+export const OWN_PREFIX = 'concord-'
 const HASH_RE = /\s*concord:hash=([0-9a-f]+)/
 
 /** Pattern like `src/api/**` or `src/api/**\/*`: maps to a nested AGENTS.md in that directory. */
@@ -84,19 +93,37 @@ function section(rule: Rule, withScope: boolean): string {
   return parts.join('\n\n')
 }
 
-function agentsFile(path: string, heading: string, sections: string[], sources: string[], sourceDir: string): OutputFile {
+function sectionsFile(path: string, tool: Target, heading: string, sections: string[], sources: string[], sourceDir: string, scope?: string[]): OutputFile {
   const lines = [`# ${heading}`, '', sections.join('\n\n')]
-  return { path, sources, content: seal(splitLines(lines.join('\n')), 0, sources, sourceDir) }
+  return { path, tool, scope, sources, content: seal(splitLines(lines.join('\n')), 0, sources, sourceDir) }
 }
 
-function claudeRuleFile(rule: Rule, sourceDir: string): OutputFile {
-  const lines: string[] = []
-  if (rule.applies.length) lines.push('---', ...splitLines(yamlList('paths', rule.applies)), '---')
+/** A single-rule file: optional frontmatter, the marker, then `# Title` and the body. */
+function ruleFile(path: string, tool: Target, rule: Rule, frontmatter: string[], sourceDir: string, scope?: string[]): OutputFile {
+  const lines: string[] = frontmatter.length ? ['---', ...frontmatter, '---'] : []
   const markerAt = lines.length
   lines.push(`# ${rule.title}`)
   const body = cleanBody(rule.body, 2)
   if (body) lines.push('', body)
-  return { path: `${CLAUDE_RULES_DIR}/${rule.id}.md`, sources: [rule.file], content: seal(splitLines(lines.join('\n')), markerAt, [rule.file], sourceDir) }
+  return { path, tool, scope, sources: [rule.file], content: seal(splitLines(lines.join('\n')), markerAt, [rule.file], sourceDir) }
+}
+
+function claudeRuleFile(rule: Rule, sourceDir: string): OutputFile {
+  const fm = rule.applies.length ? splitLines(yamlList('paths', rule.applies)) : []
+  return ruleFile(`${CLAUDE_RULES_DIR}/${rule.id}.md`, 'claude', rule, fm, sourceDir, rule.applies.length ? rule.applies : undefined)
+}
+
+/** Copilot: `applyTo` is one string with comma-separated globs. */
+function copilotRuleFile(rule: Rule, sourceDir: string): OutputFile {
+  return ruleFile(`${COPILOT_DIR}/${OWN_PREFIX}${rule.id}.instructions.md`, 'copilot', rule, [`applyTo: ${JSON.stringify(rule.applies.join(','))}`], sourceDir, rule.applies)
+}
+
+/** Cursor / Grok Build: `globs` is a comma-separated string; global rules use `alwaysApply: true`. */
+function cursorRuleFile(rule: Rule, sourceDir: string): OutputFile {
+  const fm = [`description: ${JSON.stringify(rule.title)}`]
+  if (rule.applies.length) fm.push(`globs: ${rule.applies.join(', ')}`, 'alwaysApply: false')
+  else fm.push('alwaysApply: true')
+  return ruleFile(`${CURSOR_DIR}/${OWN_PREFIX}${rule.id}.mdc`, 'cursor', rule, fm, sourceDir, rule.applies.length ? rule.applies : undefined)
 }
 
 export function importsAgents(claudeText: string, claudePath: string): boolean {
@@ -132,17 +159,19 @@ export function generate(project: Project, rules: Rule[], targets: Target[], sou
         rootSources.push(rule.file)
       }
     }
-    if (rootSections.length) files.push(agentsFile('AGENTS.md', 'Project instructions', rootSections, rootSources, sourceDir))
-    for (const [dir, entry] of nested) files.push(agentsFile(`${dir}/AGENTS.md`, `Instructions for \`${dir}/\``, entry.sections, entry.sources, sourceDir))
+    if (rootSections.length) files.push(sectionsFile('AGENTS.md', 'agents', 'Project instructions', rootSections, rootSources, sourceDir))
+    for (const [dir, entry] of nested) files.push(sectionsFile(`${dir}/AGENTS.md`, 'agents', `Instructions for \`${dir}/\``, entry.sections, entry.sources, sourceDir, [`${dir}/**`]))
   }
+  // Rules that reach agents through some AGENTS.md (root or nested). Copilot and Cursor read both natively.
+  const inAgentsMd = new Set(files.flatMap((f) => f.sources))
 
   if (useClaude) {
     const claudeRules = forTarget('claude')
     const agentsRoot = files.find((f) => f.path === 'AGENTS.md')
     for (const rule of claudeRules) {
-      // With AGENTS.md as a target, Claude reads global rules through `@AGENTS.md` and
-      // only needs path-scoped rules (which AGENTS.md can't express precisely) as .claude/rules.
-      const coveredByImport = agentsRoot && !rule.applies.length && agentsRoot.sources.includes(rule.file)
+      // With AGENTS.md as a target, Claude reads the root file through `@AGENTS.md` (but not nested ones,
+      // because a CLAUDE.md exists), so only rules outside the root AGENTS.md need their own .claude/rules file.
+      const coveredByImport = agentsRoot?.sources.includes(rule.file)
       if (!coveredByImport) files.push(claudeRuleFile(rule, sourceDir))
     }
 
@@ -155,13 +184,29 @@ export function generate(project: Project, rules: Rule[], targets: Target[], sou
         const path = existing ?? 'CLAUDE.md'
         const ref = path.startsWith('.claude/') ? '@../AGENTS.md' : '@AGENTS.md'
         const lines = [ref, '', '<!-- Path-specific rules live in .claude/rules/concord/ -->']
-        files.push({ path, sources: [], content: seal(lines, 0, [], sourceDir) })
+        files.push({ path, tool: 'claude', sources: [], content: seal(lines, 0, [], sourceDir) })
         claudeImport = { state: 'generated' }
       }
     }
   }
 
+  // Copilot and Cursor: their own files only for rules AGENTS.md doesn't already deliver to them.
+  if (targets.includes('copilot')) {
+    const own = forTarget('copilot').filter((r) => !inAgentsMd.has(r.file))
+    const global = own.filter((r) => !r.applies.length)
+    if (global.length) files.push(sectionsFile(COPILOT_FILE, 'copilot', 'Copilot instructions', global.map((r) => section(r, false)), global.map((r) => r.file), sourceDir))
+    for (const rule of own.filter((r) => r.applies.length)) files.push(copilotRuleFile(rule, sourceDir))
+  }
+  if (targets.includes('cursor')) {
+    for (const rule of forTarget('cursor').filter((r) => !inAgentsMd.has(r.file))) files.push(cursorRuleFile(rule, sourceDir))
+  }
+
   return { files, claudeImport }
+}
+
+/** Whether a generated file reaches an agent working on `file`. */
+export function outputApplies(output: OutputFile, file: string): boolean {
+  return !output.scope || picomatch(output.scope, { dot: true })(file)
 }
 
 export type WriteState = 'new' | 'update' | 'same' | 'conflict-handwritten' | 'conflict-edited'
@@ -198,7 +243,14 @@ export function plan(project: Project, result: GenerateResult, exclude: string[]
   const deletes = [...project.files].filter((p) => {
     if (outputs.has(p) || excluded(p)) return false
     const base = posix.basename(p)
-    const candidate = p.startsWith(CLAUDE_RULES_DIR + '/') || base === 'AGENTS.md' || p === 'CLAUDE.md' || p === '.claude/CLAUDE.md'
+    const candidate =
+      p.startsWith(CLAUDE_RULES_DIR + '/') ||
+      base === 'AGENTS.md' ||
+      p === 'CLAUDE.md' ||
+      p === '.claude/CLAUDE.md' ||
+      p === COPILOT_FILE ||
+      (p.startsWith(COPILOT_DIR + '/') && base.startsWith(OWN_PREFIX)) ||
+      (p.startsWith(CURSOR_DIR + '/') && base.startsWith(OWN_PREFIX))
     if (!candidate || p.startsWith('.agents/')) return false
     if (ownedBySubproject(project, p)) return false
     const text = project.read(p)

@@ -381,11 +381,11 @@ export function validate(project: Project, settings: Settings): ValidationResult
   for (const f of files) {
     if (f.tool === 'concord' || f.generated) continue
     const text = project.read(f.path) ?? ''
-    if (f.path.startsWith('.claude/rules/')) {
-      const fm = splitFrontmatter(text)
-      const paths = fm.data?.paths
-      const list = typeof paths === 'string' ? paths.split(',').map((s) => s.trim()) : Array.isArray(paths) ? paths.filter((p): p is string => typeof p === 'string') : []
-      if (list.length) checkGlobs(project, f.path, list, text, 'paths', diagnostics)
+    const globKey = f.path.startsWith('.claude/rules/') ? 'paths' : f.path.startsWith('.github/instructions/') ? 'applyTo' : f.path.startsWith('.cursor/rules/') ? 'globs' : undefined
+    if (globKey) {
+      const raw = splitFrontmatter(text).data?.[globKey]
+      const list = (typeof raw === 'string' ? raw.split(',') : Array.isArray(raw) ? raw.filter((p): p is string => typeof p === 'string') : []).map((s) => s.trim()).filter(Boolean)
+      if (list.length) checkGlobs(project, f.path, list, text, globKey, diagnostics)
     }
     const { diagnostics: d, md } = checkContent(project, f.path, text, { importsWork: f.tool === 'claude', importsLeak: false })
     diagnostics.push(...d)

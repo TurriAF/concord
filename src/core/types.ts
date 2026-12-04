@@ -1,5 +1,5 @@
-export type Target = 'claude' | 'agents'
-export const TARGETS: Target[] = ['claude', 'agents']
+export type Target = 'claude' | 'agents' | 'copilot' | 'cursor'
+export const TARGETS: Target[] = ['claude', 'agents', 'copilot', 'cursor']
 
 export type Severity = 'error' | 'warning' | 'info'
 

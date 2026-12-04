@@ -25,12 +25,19 @@ targets: [claude, agents]      # optional: defaults to the workspace setting
 | Target | What Concord writes |
 |---|---|
 | `agents` | `AGENTS.md` at the root, plus a nested `AGENTS.md` for directory-scoped rules (read by Codex, Copilot, Cursor, Gemini CLI, Zed and [many more](https://agents.md)). |
-| `claude` | `.claude/rules/concord/*.md`, with `paths:` frontmatter for scoped rules, so Claude Code loads them only when it touches matching files. |
-| both | Shared rules go to `AGENTS.md`, and `CLAUDE.md` imports it with `@AGENTS.md` (Claude Code ignores `AGENTS.md` when a `CLAUDE.md` exists). Path-scoped rules still reach Claude through `.claude/rules`. Nothing is loaded twice. |
+| `claude` | `.claude/rules/concord/*.md`, with `paths:` frontmatter for scoped rules, so Claude Code loads them only when it touches matching files. With `agents` too, `CLAUDE.md` imports `AGENTS.md` with `@AGENTS.md`, because Claude Code ignores `AGENTS.md` when a `CLAUDE.md` exists. |
+| `copilot` | `.github/copilot-instructions.md` and `.github/instructions/concord-*.instructions.md` with `applyTo`. |
+| `cursor` | `.cursor/rules/concord-*.mdc` with `globs` or `alwaysApply` (Cursor / Grok Build). |
+
+**Nothing is loaded twice.** Copilot and Cursor already read `AGENTS.md` (root and nested), so when `agents` is enabled Concord only writes their own files for rules that target them specifically. Without `agents`, every rule is written in each tool's native format.
 
 Generated files carry a marker and a content hash. If someone edits one by hand, Concord warns you and **never overwrites it without asking**.
 
-### 2. Validates instructions against the real project, without AI
+### 2. Shows what each agent sees
+
+The **What agents see for this file** panel lists, for the file in the active editor, the rules each agent receives and through which generated file. You can see at a glance that a rule doesn't reach Cursor, or that a path rule doesn't match.
+
+### 3. Validates instructions against the real project, without AI
 
 On every save, for *all* instruction files (including Cursor, Copilot, Gemini, Windsurf and Cline files), with quick fixes:
 
@@ -46,7 +53,7 @@ On every save, for *all* instruction files (including Cursor, Copilot, Gemini, W
 
 Silence a line with `<!-- concord-ignore -->` (or `concord-ignore-next-line`, `concord-ignore-file`).
 
-### 3. Reviews them with AI, on demand
+### 4. Reviews them with AI, on demand
 
 **Concord: Review instructions with AI** finds what a linter can't. Each finding comes as a diagnostic with a one-click fix:
 
@@ -62,13 +69,21 @@ It uses **your** model, so the extension has no server and costs its author noth
 
 Only instruction files and a summary of the project (scripts, dependency names, folder tree) are sent, never your source code.
 
-### 4. Imports what you already have
+### 5. Imports what you already have
 
-**Concord: Import existing instructions** splits your current `CLAUDE.md`, `AGENTS.md`, nested files and `.claude/rules` into rules, one per `##` section:
+**Concord: Import existing instructions** splits your current `CLAUDE.md`, `AGENTS.md`, nested files, `.claude/rules`, Copilot instructions and Cursor rules into rules, one per `##` section:
 
 - sections repeated across files are merged;
 - sections with the same title but different text are flagged for review;
 - the originals are moved to `.agents/backup/`.
+
+### 6. Runs in CI
+
+The same checks are available as a CLI, [`concord-agents`](cli/README.md). It reads the editor's settings from `.vscode/settings.json` and shows problems as annotations on pull requests:
+
+```yaml
+- run: npx concord-agents check
+```
 
 ## Getting started
 
@@ -80,7 +95,7 @@ Only instruction files and a summary of the project (scripts, dependency names, 
 
 | Setting | Default | |
 |---|---|---|
-| `concord.targets` | `["claude", "agents"]` | Which files to generate. |
+| `concord.targets` | `["claude", "agents"]` | Which files to generate: `claude`, `agents`, `copilot`, `cursor`. |
 | `concord.sourceDir` | `.agents/rules` | Folder with the source rules. |
 | `concord.exclude` | `[]` | Globs of instruction files to ignore (fixtures, examples). |
 | `concord.generateOnSave` | `true` | Regenerate when a rule is saved. |
@@ -93,12 +108,12 @@ The interface is available in English and Spanish.
 
 ```bash
 npm install
-npm test            # unit tests (core: parsing, validation, generation, import)
+npm test            # unit tests (core and CLI)
 npm run test:e2e    # launches a real VS Code with the extension on a fixture project
 npm run package     # builds concord-<version>.vsix
 ```
 
-The core (`src/core`) has no VS Code dependency, so it's fully unit-tested and can back a CLI later. `src/vscode` is the thin extension layer: diagnostics, quick fixes, tree view, commands and AI providers.
+The core (`src/core`) has no VS Code dependency, so it's fully unit-tested and shared by the extension (`src/vscode`) and the CLI (`src/cli`, published from `cli/`).
 
 ## License
 

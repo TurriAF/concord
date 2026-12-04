@@ -2,14 +2,15 @@ import { posix, relative } from 'node:path'
 import * as vscode from 'vscode'
 import { BACKUP_DIR, type InstructionFile } from '../core/detect.js'
 import { plan as makePlan, generate, type Plan } from '../core/generate.js'
+import { previewFor, type PreviewEntry, type PreviewTool } from '../core/preview.js'
 import { backupPath, planImport } from '../core/importer.js'
 import { scanProject, type Project } from '../core/project.js'
 import { buildReviewPrompt, locateFindings, type ReviewInput } from '../core/review.js'
 import { slugify } from '../core/rules.js'
-import type { Diagnostic, Fix, Settings, Target } from '../core/types.js'
+import { TARGETS, type Diagnostic, type Fix, type Settings, type Target } from '../core/types.js'
 import { validate, type ValidationResult } from '../core/validate.js'
 import { ConsentError, NoProviderError, SECRET_KEY, runReview } from './ai.js'
-import { diagnosticMessage, fixTitle, strings, type Lang, type Strings } from './messages.js'
+import { diagnosticMessage, fixTitle, strings, type Lang, type Strings } from '../core/messages.js'
 
 const CONTENT_CODES = new Set(['missing-script', 'missing-make-target', 'wrong-package-manager', 'missing-path', 'broken-import', 'import-not-portable', 'wrong-library', 'version-mismatch', 'duplicate', 'glob-no-match'])
 const RELEVANT_CHANGES = /(?:^|\/)(?:package\.json|Makefile|makefile|GNUmakefile|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|CLAUDE(?:\.local)?\.md|AGENTS\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|\.clinerules|[^/]+\.(?:md|mdc))$/
@@ -36,6 +37,7 @@ class Concord implements vscode.Disposable {
   private readonly fixes = new Map<string, Fix[]>()
   private readonly status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50)
   private readonly tree = new FilesTree(this)
+  private readonly preview = new PreviewTree(this)
   private readonly disposables: vscode.Disposable[] = []
   private timer: NodeJS.Timeout | undefined
   private pendingAutoGenerate = false
@@ -50,7 +52,7 @@ class Concord implements vscode.Disposable {
 
   get settings(): Settings {
     const c = vscode.workspace.getConfiguration('concord')
-    const targets = c.get<Target[]>('targets', ['claude', 'agents']).filter((t) => t === 'claude' || t === 'agents')
+    const targets = c.get<Target[]>('targets', ['claude', 'agents']).filter((t) => TARGETS.includes(t))
     const sourceDir = (c.get<string>('sourceDir', '.agents/rules') || '.agents/rules').replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '')
     const exclude = c.get<string[]>('exclude', []).filter((g) => typeof g === 'string' && g.trim())
     return { targets: targets.length ? targets : ['claude', 'agents'], sourceDir, exclude }
@@ -75,6 +77,8 @@ class Concord implements vscode.Disposable {
 
     this.disposables.push(
       vscode.window.registerTreeDataProvider('concord.files', this.tree),
+      vscode.window.registerTreeDataProvider('concord.preview', this.preview),
+      vscode.window.onDidChangeActiveTextEditor(() => this.preview.refresh()),
       vscode.languages.registerCodeActionsProvider({ scheme: 'file' }, new QuickFixes(this), { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
       vscode.workspace.onDidSaveTextDocument((doc) => {
         if (this.isSourceRule(doc.uri)) this.pendingAutoGenerate = true
@@ -149,6 +153,7 @@ class Concord implements vscode.Disposable {
     this.result = validate(this.project, this.settings)
     this.publish(this.result.diagnostics)
     this.tree.refresh()
+    this.preview.refresh()
     this.updateStatus()
     vscode.commands.executeCommand('setContext', 'concord.hasRules', this.result.rules.length > 0)
 
@@ -204,6 +209,16 @@ class Concord implements vscode.Disposable {
 
   // -------------------------------------------------------------------------------------------
   // Generate
+
+  /** What each agent receives for the file in the active editor. */
+  previewForActive(): { file?: string; tools: PreviewTool[] } {
+    const editor = vscode.window.activeTextEditor
+    const file = editor ? this.rel(editor.document.uri) : undefined
+    if (!file || !this.project || !this.result?.rules.length) return { file, tools: [] }
+    const { targets, sourceDir } = this.settings
+    const result = generate(this.project, this.result.rules, targets, sourceDir)
+    return { file, tools: previewFor(result, this.result.rules, targets, file) }
+  }
 
   private currentPlan(): Plan | undefined {
     if (!this.project || !this.result?.rules.length) return undefined
@@ -295,6 +310,7 @@ class Concord implements vscode.Disposable {
     const notes = [this.s.importDone(p.rules.length)]
     if (p.merged.length) notes.push(this.s.importMerged(p.merged.map((m) => m.title).join(', ')))
     if (p.similar.length) notes.push(this.s.importSimilar(p.similar.map((m) => m.title).join(', ')))
+    if (p.approximated.length) notes.push(this.s.importApproximated(p.approximated.join(', ')))
     if (p.skipped.length) notes.push(this.s.importSkipped(p.skipped.join(', ')))
     vscode.window.showInformationMessage(notes.join(' '))
     const first = await vscode.workspace.openTextDocument(this.uri(p.rules[0].path))
@@ -500,6 +516,53 @@ class FilesTree implements vscode.TreeDataProvider<Node> {
     item.description = parts.join(' · ')
     item.tooltip = f.path
     item.command = { command: 'vscode.open', title: 'Open', arguments: [uri] }
+    return item
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+
+type PreviewNode = { kind: 'info'; label: string } | { kind: 'tool'; tool: PreviewTool } | { kind: 'entry'; entry: PreviewEntry }
+
+class PreviewTree implements vscode.TreeDataProvider<PreviewNode> {
+  private readonly emitter = new vscode.EventEmitter<PreviewNode | undefined>()
+  readonly onDidChangeTreeData = this.emitter.event
+
+  constructor(private readonly concord: Concord) {}
+
+  refresh() {
+    this.emitter.fire(undefined)
+  }
+
+  getChildren(node?: PreviewNode): PreviewNode[] {
+    if (node?.kind === 'tool') return node.tool.entries.map((entry) => ({ kind: 'entry', entry }))
+    if (node) return []
+    if (!this.concord.result?.rules.length) return []
+    const { file, tools } = this.concord.previewForActive()
+    if (!file) return [{ kind: 'info', label: this.concord.s.previewOpenFile }]
+    return tools.map((tool) => ({ kind: 'tool', tool }))
+  }
+
+  getTreeItem(node: PreviewNode): vscode.TreeItem {
+    const s = this.concord.s
+    if (node.kind === 'info') {
+      const item = new vscode.TreeItem(node.label)
+      item.iconPath = new vscode.ThemeIcon('info')
+      return item
+    }
+    if (node.kind === 'tool') {
+      const item = new vscode.TreeItem(s.toolName[node.tool.tool], vscode.TreeItemCollapsibleState.Expanded)
+      item.id = `preview:${node.tool.tool}`
+      item.description = s.previewCount(node.tool.entries.length)
+      item.iconPath = new vscode.ThemeIcon('hubot')
+      return item
+    }
+    const { rule, via, scoped } = node.entry
+    const item = new vscode.TreeItem(rule.title)
+    item.description = `${scoped ? s.previewScoped + ' · ' : ''}${via}`
+    item.tooltip = `${rule.file}\n→ ${via}${scoped ? `\n${s.applies(rule.applies.join(', '))}` : ''}`
+    item.iconPath = new vscode.ThemeIcon(scoped ? 'filter' : 'note')
+    item.command = { command: 'vscode.open', title: 'Open', arguments: [this.concord.uri(rule.file)] }
     return item
   }
 }

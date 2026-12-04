@@ -7,7 +7,7 @@ export type Tool = 'concord' | 'claude' | 'agents' | 'copilot' | 'cursor' | 'gem
 export interface InstructionFile {
   path: string
   tool: Tool
-  /** Concord can generate/import this format (Claude Code and AGENTS.md in v0.1). */
+  /** Concord can generate and import this format. */
   supported: boolean
   /** Written by Concord (has the generated marker). */
   generated: boolean
@@ -40,10 +40,10 @@ function classify(path: string, sourceDir: string): Omit<InstructionFile, 'gener
   if (base === 'CLAUDE.local.md') return { tool: 'claude', supported: true, personal: true, scope: dir || undefined }
   if (base === 'AGENTS.md') return { tool: 'agents', supported: true, scope: dir || undefined }
 
-  if (path === '.github/copilot-instructions.md') return { tool: 'copilot', supported: false }
-  if (path.startsWith('.github/instructions/') && base.endsWith('.instructions.md')) return { tool: 'copilot', supported: false }
-  if (path === '.cursorrules') return { tool: 'cursor', supported: false }
-  if (path.startsWith('.cursor/rules/') && (base.endsWith('.mdc') || base.endsWith('.md'))) return { tool: 'cursor', supported: false }
+  if (path === '.github/copilot-instructions.md') return { tool: 'copilot', supported: true }
+  if (path.startsWith('.github/instructions/') && base.endsWith('.instructions.md')) return { tool: 'copilot', supported: true }
+  if (path === '.cursorrules') return { tool: 'cursor', supported: true }
+  if (path.startsWith('.cursor/rules/') && base.endsWith('.mdc')) return { tool: 'cursor', supported: true }
   if (base === 'GEMINI.md') return { tool: 'gemini', supported: false, scope: dir || undefined }
   if (path === '.windsurfrules' || (path.startsWith('.windsurf/rules/') && base.endsWith('.md'))) return { tool: 'windsurf', supported: false }
   if (path === '.clinerules' || (path.startsWith('.clinerules/') && base.endsWith('.md'))) return { tool: 'cline', supported: false }
