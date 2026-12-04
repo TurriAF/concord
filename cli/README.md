@@ -1,6 +1,6 @@
 # concord-agents
 
-Command-line version of [Concord](https://marketplace.visualstudio.com/items?itemName=davidaguilar.concord): keeps your AI agent instructions (`CLAUDE.md`, `AGENTS.md`, Copilot and Cursor rules) in sync and checks them against the real project. It's built for CI.
+Command-line version of [Concord](https://marketplace.visualstudio.com/items?itemName=davidaguilar.concord-agents): keeps your AI agent instructions (`CLAUDE.md`, `AGENTS.md`, Copilot and Cursor rules) in sync and checks them against the real project. It's built for CI.
 
 ```bash
 npx concord-agents check              # fails if an instruction is wrong or a generated file is stale

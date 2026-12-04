@@ -36,7 +36,7 @@ function assert(cond, msg) {
 }
 
 exports.run = async function run() {
-  const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'concord')
+  const ext = vscode.extensions.all.find((e) => e.packageJSON.name === 'concord-agents')
   await step('la extensión se activa al abrir un proyecto con CLAUDE.md', async () => {
     assert(ext, 'extension not found')
     await ext.activate()
